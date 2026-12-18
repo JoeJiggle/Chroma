@@ -1,6 +1,6 @@
-const CACHE = 'chroma-app-v1.1.0';
+const CACHE = 'chroma-app-v1.2.0';
 const FILES = [
-  './', './index.html', './styles.css', './app.js', './palette.js', './exports.js', './storage.js',
+  './', './index.html', './styles.css', './app.js', './palette.js', './exports.js', './storage.js', './i18n.js',
   './recolor.js', './recolor-editor.js', './recolor-worker.js', './recolor-processing.js', './recolor-png.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png',
 ];

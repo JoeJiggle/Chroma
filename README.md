@@ -10,7 +10,8 @@ Minimalistischer Farbpaletten-Generator für iPhone, iPad und Browser. Die Bilda
 - Die Kamera analysiert ihr Bild ungefähr alle 850 ms. Mit «Einfrieren» wird ein Einzelbild im Arbeitsspeicher erstellt und der Kamerastream geschlossen.
 - Im Standbild einen Ausschnitt aufziehen oder mit der Pipette eine Farbe entnehmen und optional zur Palette hinzufügen.
 - Paletten lokal speichern, umbenennen, wieder öffnen, löschen oder als PNG, Adobe ASE, SVG, CSS, JSON und TXT exportieren. Der iOS-Teilen-Dialog wird verwendet, sofern der Browser das jeweilige Dateiformat unterstützt. Sonst kann die Datei direkt gesichert werden.
-- Das Erscheinungsbild kann auf Hell, Dunkel oder Automatisch gesetzt werden.
+- Das Erscheinungsbild kann auf Hell, Dunkel oder Automatisch gesetzt werden. Über DE/EN lässt sich die Oberfläche zwischen Deutsch und Englisch umstellen. Die Sprache wird lokal gespeichert.
+- Mehrfinger-Zoom ist deaktiviert, während normales Scrollen und die Gesten des Bildeditors verfügbar bleiben.
 
 ## Umfärben
 

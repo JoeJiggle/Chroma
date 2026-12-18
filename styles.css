@@ -1467,3 +1467,19 @@ dialog::backdrop {
   .recolor-mini-preview strong { display: block; font-size: 13px; }
   .recolor-mini-preview .text-button { font-size: 12px; padding: 5px 0; }
 }
+
+/* App-style gestures: keep panning and disable browser pinch zoom. */
+html { touch-action: pan-x pan-y; }
+.header-controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.language-button { font-size: 13px; font-weight: 650; letter-spacing: .3px; }
+@media (max-width: 780px) {
+  .topbar { flex-wrap: wrap; }
+  .header-controls { margin-left: auto; }
+  .navigation { order: 3; flex: 1 0 100%; width: 100%; }
+  .nav-button { flex: 1; text-align: center; }
+}
+@media (max-width: 480px) {
+  .language-button { width: 40px; height: 40px; }
+  .header-controls .theme-button { margin-left: 0; }
+  .recolor-source-actions .button { white-space: normal; }
+}

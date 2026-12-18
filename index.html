@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#f6f5f2">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -26,9 +26,12 @@
       <button class="nav-button" id="recolor-tab" type="button">Umfärben</button>
       <button class="nav-button" id="library-tab" type="button">Sammlung</button>
     </nav>
+    <div class="header-controls">
+    <button class="icon-button language-button" id="language-button" type="button" aria-label="Sprache" title="Sprache">DE</button>
     <button class="icon-button theme-button" id="theme-button" type="button" aria-label="Erscheinungsbild" title="Erscheinungsbild">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor" stroke="none"/></svg>
     </button>
+    </div>
   </header>
   <main class="main">
     <section id="extract-view" aria-labelledby="page-title">
@@ -171,7 +174,7 @@
       <div id="library-grid" class="library-grid"></div>
       <div id="library-empty" class="library-empty panel"><span class="sample-tiles" aria-hidden="true"><i></i><i></i><i></i><i></i></span><h2>Platz für deine Farben.</h2><p>Speichere eine Palette, um sie später wiederzufinden.</p><button class="button primary" id="start-exploring" type="button">Farben entdecken</button></div>
     </section>
-    <footer><span>Chroma <span id="version-label">1.1</span></span><span class="footer-dot"></span><span id="offline-status">Bildanalyse auf dem Gerät</span><button id="update-button" type="button" class="text-button" hidden>Neue Version laden</button></footer>
+    <footer><span>Chroma <span id="version-label">1.2</span></span><span class="footer-dot"></span><span id="offline-status">Bildanalyse auf dem Gerät</span><button id="update-button" type="button" class="text-button" hidden>Neue Version laden</button></footer>
   </main>
   <dialog id="modal" aria-labelledby="modal-title"><div class="modal-heading"><h2 id="modal-title"></h2><button type="button" class="icon-button close-modal" aria-label="Schliessen">×</button></div><div id="modal-content"></div></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

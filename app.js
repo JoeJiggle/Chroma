@@ -2,6 +2,20 @@ import { extractColors, rgbToHex, colorCode, contrastText, makePercentages } fro
 import { EXPORT_FORMATS, exportFile, textPalette } from './exports.js';
 import { listPalettes, putPalette, deletePalette } from './storage.js';
 import { initRecolorEditor } from './recolor-editor.js';
+import { initializeTranslations, translate as t, language, setLanguage, setMessage, dateLocale } from './i18n.js';
+
+initializeTranslations();
+
+// The installed PWA should behave like an app: suppress multitouch page zoom,
+// while keeping ordinary single-finger scrolling and editing gestures enabled.
+for (const eventName of ['gesturestart', 'gesturechange', 'gestureend']) {
+  document.addEventListener(eventName, event => { if (event.cancelable) event.preventDefault(); }, { passive: false });
+}
+for (const eventName of ['touchstart', 'touchmove']) {
+  document.addEventListener(eventName, event => {
+    if (event.touches.length > 1 && event.cancelable) event.preventDefault();
+  }, { passive: false });
+}
 
 const $ = id => document.getElementById(id);
 const preview = $('preview');
@@ -62,18 +76,19 @@ function el(tag, className = '', text) {
   return element;
 }
 function button(text, className = 'small-button') {
-  const element = el('button', className, text);
+  const element = el('button', className, t(text));
   element.type = 'button';
   return element;
 }
 function showToast(message) {
-  $('toast').textContent = message;
+  setMessage($('toast'), message);
   $('toast').hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, 2500);
 }
-function sourceHint(message) { $('source-hint').textContent = message; }
-function setStatus(message) { $('palette-status').textContent = message; }
+function sourceHint(message) { setMessage($('source-hint'), message); }
+function setStatus(message, values) { setMessage($('palette-status'), message, values); }
+function setColorStatus(count) { setStatus(count === 1 ? '{count} Farbe' : '{count} Farben', { count }); }
 
 function currentColors() {
   return [...state.colors, ...state.addedColors].slice(0, 12);
@@ -136,7 +151,7 @@ function renderPalette() {
     const swatch = button('', 'swatch');
     swatch.style.backgroundColor = hex;
     swatch.style.color = contrastText(color.rgb);
-    swatch.setAttribute('aria-label', `${code} kopieren`);
+    swatch.setAttribute('aria-label', t('{code} kopieren', { code }));
     swatch.title = `${code}${percent ? ' · ' + percent : ''}`;
     if (colors.length <= 8 && percent) swatch.append(el('span', '', percent));
     swatch.addEventListener('click', () => copyText(code));
@@ -144,7 +159,7 @@ function renderPalette() {
     if (state.sourceMode === 'live') {
       const liveSwatch = button('', 'live-swatch');
       liveSwatch.style.backgroundColor = hex;
-      liveSwatch.setAttribute('aria-label', `${hex} kopieren`);
+      liveSwatch.setAttribute('aria-label', t('{code} kopieren', { code: hex }));
       liveSwatch.title = hex;
       liveSwatch.addEventListener('click', () => copyText(hex));
       $('live-colors').append(liveSwatch);
@@ -153,7 +168,7 @@ function renderPalette() {
     const chip = el('span', 'color-chip');
     chip.style.backgroundColor = hex;
     row.append(chip, el('span', 'color-code', code), el('span', 'percentage', percent), copyIcon());
-    row.setAttribute('aria-label', `${code}${percent ? ', ' + percent : ''} kopieren`);
+    row.setAttribute('aria-label', t('{code} kopieren', { code: `${code}${percent ? ', ' + percent : ''}` }));
     row.addEventListener('click', () => copyText(code));
     list.append(row);
   });
@@ -170,7 +185,7 @@ function renderPickedColor() {
   const chip = el('span', 'color-chip');
   chip.style.backgroundColor = hex;
   const details = el('div');
-  details.append(el('small', '', 'Pipette'), el('span', 'color-code', colorCode(rgb, state.format)));
+  details.append(el('small', '', t('Pipette')), el('span', 'color-code', colorCode(rgb, state.format)));
   chip.addEventListener('click', () => copyText(colorCode(rgb, state.format)));
   const add = button('Hinzufügen');
   add.addEventListener('click', () => {
@@ -184,7 +199,7 @@ function renderPickedColor() {
     }
     state.addedColors.push({ rgb: [...rgb], fraction: null });
     renderPalette();
-    setStatus(`${currentColors().length} Farben`);
+    setColorStatus(currentColors().length);
     showToast('Farbe hinzugefügt');
   });
   area.append(chip, details);
@@ -224,7 +239,9 @@ function analyze(source, isLive = false) {
     state.addedColors = state.addedColors.filter(color => !state.colors.some(auto => rgbToHex(auto.rgb) === rgbToHex(color.rgb)))
       .slice(0, 12 - state.colors.length);
     renderPalette();
-    setStatus(isLive ? 'Live' : state.colors.length ? `${currentColors().length} Farben` : 'Keine Farben');
+    if (isLive) setStatus('Live');
+    else if (state.colors.length) setColorStatus(currentColors().length);
+    else setStatus('Keine Farben');
     if (!state.colors.length && !isLive) sourceHint('Das Bild bzw. der Ausschnitt enthält keine sichtbaren Pixel.');
   } catch (error) {
     console.error('Bildanalyse fehlgeschlagen:', error);
@@ -295,7 +312,8 @@ function stopCamera(keepColors = false) {
   if (state.sourceMode === 'live') {
     state.sourceMode = keepColors && currentColors().length ? 'saved' : 'empty';
     if (!keepColors) state.colors = [];
-    setStatus(currentColors().length ? `${currentColors().length} Farben` : 'Bereit');
+    if (currentColors().length) setColorStatus(currentColors().length);
+    else setStatus('Bereit');
     if (state.sourceMode === 'saved') sourceHint('Kamera geschlossen. Die letzte Palette bleibt verfügbar.');
     else sourceHint('Deine Fotos bleiben auf deinem Gerät.');
     renderSource();
@@ -541,7 +559,7 @@ for (const eventName of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   });
 }
 
-function snapshotPalette(name = state.paletteName || 'Meine Palette') {
+function snapshotPalette(name = state.paletteName || t('Meine Palette')) {
   return { name, colors: currentColors().map(color => ({ rgb: [...color.rgb], fraction: color.fraction })) };
 }
 $('copy-palette').addEventListener('click', () => copyText(textPalette(snapshotPalette(), state.format), 'Palette kopiert'));
@@ -562,7 +580,7 @@ modal.addEventListener('click', event => { if (event.target === modal) closeModa
 
 function nameDialog(title, defaultName, action) {
   const form = el('form');
-  const label = el('label', 'modal-field', 'Name');
+  const label = el('label', 'modal-field', t('Name'));
   const input = el('input');
   input.type = 'text';
   input.maxLength = 60;
@@ -590,7 +608,7 @@ function nameDialog(title, defaultName, action) {
       confirm.disabled = false;
     }
   });
-  openModal(title, form);
+  openModal(t(title), form);
   input.focus();
   input.select();
 }
@@ -626,7 +644,7 @@ function exportDialog(palette) {
   error.hidden = true;
   actions.append(download, share);
   content.append(options, actions, error);
-  const generation = openModal('Palette exportieren', content);
+  const generation = openModal(t('Palette exportieren'), content);
   let preparedFile, request = 0;
   const controls = [];
   const selectFormat = async format => {
@@ -650,7 +668,7 @@ function exportDialog(palette) {
       share.disabled = false;
     } catch (exception) {
       if (attempt !== request) return;
-      error.textContent = 'Datei konnte nicht erstellt werden.';
+      error.textContent = t('Datei konnte nicht erstellt werden.');
       error.hidden = false;
       console.error(exception);
     }
@@ -659,7 +677,7 @@ function exportDialog(palette) {
     const control = button('', 'export-option');
     control.dataset.export = format.id;
     control.setAttribute('aria-pressed', 'false');
-    control.append(el('strong', '', format.label), el('span', '', format.description));
+    control.append(el('strong', '', format.label), el('span', '', t(format.description)));
     control.addEventListener('click', () => selectFormat(format.id));
     controls.push(control);
     options.append(control);
@@ -692,7 +710,8 @@ async function refreshLibrary() {
   }
 }
 function renderLibrary() {
-  $('library-count').textContent = `${state.library.length} ${state.library.length === 1 ? 'Palette' : 'Paletten'}`;
+  const count = state.library.length;
+  $('library-count').textContent = t(count === 1 ? '{count} Palette' : '{count} Paletten', { count });
   $('library-empty').hidden = state.library.length > 0;
   const grid = $('library-grid');
   grid.replaceChildren();
@@ -704,18 +723,18 @@ function renderLibrary() {
       swatch.style.backgroundColor = rgbToHex(color.rgb);
       swatches.append(swatch);
     });
-    const date = new Date(palette.created).toLocaleDateString('de-CH');
+    const date = new Date(palette.created).toLocaleDateString(dateLocale());
     const actions = el('div', 'card-actions');
     const open = button('Öffnen');
     const exportButton = button('Exportieren');
     const menu = button('⋯');
-    menu.setAttribute('aria-label', `Weitere Aktionen für ${palette.name}`);
+    menu.setAttribute('aria-label', t('Weitere Aktionen für {name}', { name: palette.name }));
     open.addEventListener('click', () => {
       clearImage();
       state.colors = palette.colors.map(color => ({ rgb: [...color.rgb], fraction: color.fraction }));
       state.paletteName = palette.name;
       state.sourceMode = 'saved';
-      setStatus(`${state.colors.length} Farben`);
+      setColorStatus(state.colors.length);
       sourceHint('Gespeicherte Palette. Wähle ein neues Bild für eine weitere Analyse.');
       renderSource();
       renderPalette();
@@ -724,7 +743,7 @@ function renderLibrary() {
     exportButton.addEventListener('click', () => exportDialog(palette));
     menu.addEventListener('click', () => paletteMenu(palette));
     actions.append(open, exportButton, menu);
-    card.append(swatches, el('h2', 'card-title', palette.name), el('p', 'card-meta', `${palette.colors.length} Farben · ${date}`), actions);
+    card.append(swatches, el('h2', 'card-title', palette.name), el('p', 'card-meta', `${t(palette.colors.length === 1 ? '{count} Farbe' : '{count} Farben', { count: palette.colors.length })} · ${date}`), actions);
     grid.append(card);
   }
 }
@@ -739,7 +758,7 @@ function paletteMenu(palette) {
   const remove = button('Palette löschen', 'button secondary');
   remove.addEventListener('click', () => {
     const confirmation = el('div');
-    confirmation.append(el('p', '', `«${palette.name}» aus deiner Sammlung entfernen?`));
+    confirmation.append(el('p', '', t('«{name}» aus deiner Sammlung entfernen?', { name: palette.name })));
     const actions = el('div', 'modal-buttons');
     const cancel = button('Abbrechen', 'button secondary');
     cancel.addEventListener('click', closeModal);
@@ -754,7 +773,7 @@ function paletteMenu(palette) {
     });
     actions.append(cancel, confirm);
     confirmation.append(actions);
-    openModal('Palette löschen?', confirmation);
+    openModal(t('Palette löschen?'), confirmation);
   });
   content.append(rename, remove);
   openModal(palette.name, content);
@@ -794,11 +813,36 @@ $('theme-button').addEventListener('click', () => {
     });
     options.append(control);
   }
-  openModal('Erscheinungsbild', options);
+  openModal(t('Erscheinungsbild'), options);
+});
+
+function updateLanguageControl() {
+  $('language-button').textContent = language().toUpperCase();
+}
+updateLanguageControl();
+$('language-button').addEventListener('click', () => {
+  const options = el('div', 'theme-options');
+  for (const [value, label] of [['de', 'Deutsch'], ['en', 'English']]) {
+    const control = button(label, 'button secondary');
+    control.lang = value;
+    control.setAttribute('aria-pressed', String(language() === value));
+    if (language() === value) control.append(el('span', '', '✓'));
+    control.addEventListener('click', () => {
+      closeModal();
+      setLanguage(value);
+      updateLanguageControl();
+      renderPalette();
+      renderLibrary();
+      recolorEditor.languageChanged();
+      offlineStatus();
+    });
+    options.append(control);
+  }
+  openModal(t('Sprache'), options);
 });
 
 function offlineStatus() {
-  $('offline-status').textContent = !navigator.onLine ? 'Offline · lokal' : navigator.serviceWorker?.controller ? 'Offline verfügbar · lokal' : 'Bildanalyse auf dem Gerät';
+  setMessage($('offline-status'), !navigator.onLine ? 'Offline · lokal' : navigator.serviceWorker?.controller ? 'Offline verfügbar · lokal' : 'Bildanalyse auf dem Gerät');
 }
 window.addEventListener('online', offlineStatus);
 window.addEventListener('offline', offlineStatus);

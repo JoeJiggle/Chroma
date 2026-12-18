@@ -2,6 +2,7 @@ import { extractColors, rgbToHex, contrastText } from './palette.js';
 import { MAX_RULES, newRule, normalizeHex } from './recolor.js';
 import { PixelProcessor, drawMask, rasterMasks, exportRecoloredImage } from './recolor-processing.js';
 import { listVariants, putVariant, deleteVariant } from './storage.js';
+import { translate as t, setMessage } from './i18n.js';
 
 export function initRecolorEditor({ decodeImage, showToast, openModal, closeModal, nameDialog, downloadFile, el, button }) {
   const $ = id => document.getElementById(id);
@@ -33,8 +34,8 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
   function settings() {
     return { rules: structuredClone(state.rules), preserve: state.preserve };
   }
-  function updateStatus(text) { $('recolor-status').textContent = text; }
-  function hint(text) { $('recolor-image-hint').textContent = text; }
+  function updateStatus(text, values) { setMessage($('recolor-status'), text, values); }
+  function hint(text) { setMessage($('recolor-image-hint'), text); }
   function hasChanges() { return state.rules.some(rule => rule.source !== rule.target); }
   function updateActions() {
     $('recolor-save-variant').disabled = !hasChanges();
@@ -258,7 +259,8 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
       editedContext.putImageData(new ImageData(result, width, height), 0, 0);
       drawDisplay();
       const applied = snapshot.rules.filter(rule => rule.source !== rule.target).length;
-      updateStatus(applied ? `${applied} ${applied === 1 ? 'Farbe' : 'Farben'}` : 'Bereit');
+      if (applied) updateStatus(applied === 1 ? '{count} Farbe' : '{count} Farben', { count: applied });
+      else updateStatus('Bereit');
     } catch (error) {
       if (revision === previewRevision && state.source && error.name !== 'AbortError') {
         console.error('Umfärbung fehlgeschlagen:', error);
@@ -277,11 +279,11 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
 
   function colorField(rule, property, label, index) {
     const field = el('div', 'recolor-color-field');
-    const title = el('span', '', label);
+    const title = el('span', '', t(label));
     const color = el('input');
     color.type = 'color';
     color.value = rule[property].toLowerCase();
-    color.setAttribute('aria-label', `${label} ${index + 1} – Farbwähler`);
+    color.setAttribute('aria-label', t('{label} {number} – Farbwähler', { label: t(label), number: index + 1 }));
     color.dataset.ruleColor = property;
     const hex = el('input');
     hex.type = 'text';
@@ -289,7 +291,7 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
     hex.value = rule[property];
     hex.autocapitalize = 'characters';
     hex.spellcheck = false;
-    hex.setAttribute('aria-label', `${label} ${index + 1} – HEX`);
+    hex.setAttribute('aria-label', t('{label} {number} – HEX', { label: t(label), number: index + 1 }));
     hex.dataset.ruleHex = property;
     function apply(value) {
       const normalized = normalizeHex(value);
@@ -324,7 +326,7 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
       card.classList.toggle('active', state.tool?.rule === rule);
       const heading = el('div', 'recolor-rule-heading');
       const remove = button('Entfernen', 'text-button');
-      remove.setAttribute('aria-label', `Farbe ${index + 1} entfernen`);
+      remove.setAttribute('aria-label', t('Farbe {number} entfernen', { number: index + 1 }));
       remove.addEventListener('click', () => {
         if (state.tool?.rule === rule) finishTool();
         state.rules.splice(index, 1);
@@ -332,7 +334,7 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
         renderDetected();
         schedulePreview();
       });
-      heading.append(el('strong', '', `Farbe ${index + 1}`), remove);
+      heading.append(el('strong', '', t('Farbe {number}', { number: index + 1 })), remove);
       const fields = el('div', 'recolor-rule-colors');
       fields.append(colorField(rule, 'source', 'Original', index), el('span', 'recolor-rule-arrow', '→'), colorField(rule, 'target', 'Neu', index));
       const tolerance = el('input');
@@ -340,9 +342,9 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
       tolerance.min = '0';
       tolerance.max = '100';
       tolerance.value = String(rule.tolerance);
-      tolerance.setAttribute('aria-label', `Farbtoleranz ${index + 1}`);
+      tolerance.setAttribute('aria-label', t('Farbtoleranz {number}', { number: index + 1 }));
       const value = el('output', '', `${rule.tolerance} %`);
-      const label = el('label', 'recolor-range-label', 'Farbtoleranz');
+      const label = el('label', 'recolor-range-label', t('Farbtoleranz'));
       label.append(value);
       tolerance.id = `recolor-tolerance-${index}`;
       label.htmlFor = tolerance.id;
@@ -353,7 +355,7 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
       });
       const actions = el('div', 'recolor-rule-actions');
       const pick = button('Pipette');
-      pick.setAttribute('aria-label', `Originalfarbe ${index + 1} aus dem Bild wählen`);
+      pick.setAttribute('aria-label', t('Originalfarbe {number} aus dem Bild wählen', { number: index + 1 }));
       pick.addEventListener('click', () => startTool('pick', rule));
       const mask = button(rule.mask === null ? 'Bereich markieren' : 'Bereich bearbeiten');
       mask.addEventListener('click', () => startTool('mask', rule));
@@ -395,8 +397,8 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
       const hex = rgbToHex(rgb);
       const active = state.rules.some(rule => rule.source === hex);
       const control = button(active ? '✓' : '+', 'recolor-detected-color');
-      control.title = `${hex} ${active ? 'bearbeiten' : 'ersetzen'}`;
-      control.setAttribute('aria-label', `${hex} ${active ? 'bearbeiten' : 'ersetzen'}`);
+      control.title = t(active ? '{hex} bearbeiten' : '{hex} ersetzen', { hex });
+      control.setAttribute('aria-label', control.title);
       control.style.backgroundColor = hex;
       control.style.color = contrastText(rgb);
       control.addEventListener('click', () => {
@@ -467,7 +469,7 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
     loadId++;
     releaseImage();
     $('recolor-loading').hidden = true;
-    $('recolor-empty-hint').textContent = 'Das Original bleibt unverändert auf deinem Gerät.';
+    setMessage($('recolor-empty-hint'), 'Das Original bleibt unverändert auf deinem Gerät.');
     updateStatus('Bereit');
     renderSource();
   }
@@ -529,7 +531,7 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
       if (id === loadId) {
         console.error('Bild konnte nicht geöffnet werden:', error);
         if (state.source) hint('Das neue Bild konnte nicht geöffnet werden.');
-        else $('recolor-empty-hint').textContent = 'Das Bild konnte nicht geöffnet werden. Bitte wähle ein unterstütztes Bildformat.';
+        else setMessage($('recolor-empty-hint'), 'Das Bild konnte nicht geöffnet werden. Bitte wähle ein unterstütztes Bildformat.');
       }
     } finally {
       if (id === loadId) $('recolor-loading').hidden = true;
@@ -556,7 +558,7 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
     if (!state.source || !hasChanges()) return;
     finishTool();
     renderRules();
-    const variant = variantSnapshot(state.variantName ? `${state.variantName} Kopie`.slice(0, 60) : 'Meine Variante');
+    const variant = variantSnapshot(state.variantName ? t('{name} Kopie', { name: state.variantName }).slice(0, 60) : t('Meine Variante'));
     nameDialog('Variante speichern', variant.name, async name => {
       await putVariant({ ...variant, name });
       if (state.fingerprint === variant.fingerprint) state.variantName = name;
@@ -586,7 +588,7 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
     }
     if (variant.fingerprint === state.fingerprint) { useVariant(variant); return; }
     const content = el('div');
-    content.append(el('p', '', 'Diese Variante gehört zu einem anderen Originalbild. Möchtest du ihre Farbeinstellungen auf das aktuelle Bild anwenden?'));
+    content.append(el('p', '', t('Diese Variante gehört zu einem anderen Originalbild. Möchtest du ihre Farbeinstellungen auf das aktuelle Bild anwenden?')));
     const actions = el('div', 'modal-buttons');
     const replace = button('Original wählen', 'button secondary');
     replace.addEventListener('click', () => {
@@ -612,7 +614,7 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
     const remove = button('Löschen', 'button secondary');
     remove.addEventListener('click', () => {
       const confirmation = el('div');
-      confirmation.append(el('p', '', `«${variant.name}» aus den gespeicherten Varianten entfernen?`));
+      confirmation.append(el('p', '', t('«{name}» aus den gespeicherten Varianten entfernen?', { name: variant.name })));
       const actions = el('div', 'modal-buttons');
       const cancel = button('Abbrechen', 'button secondary');
       cancel.addEventListener('click', closeModal);
@@ -627,7 +629,7 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
       });
       actions.append(cancel, confirm);
       confirmation.append(actions);
-      openModal('Variante löschen?', confirmation);
+      openModal(t('Variante löschen?'), confirmation);
     });
     content.append(rename, remove);
     openModal(variant.name, content);
@@ -651,12 +653,12 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
         colors.append(row);
       }
       const count = variant.settings.rules.filter(rule => rule.source !== rule.target).length;
-      const meta = `${count} Farbwechsel · ${variant.width} × ${variant.height}`;
+      const meta = `${count === 1 ? t('Ein Farbwechsel') : t('{count} Farbwechsel', { count })} · ${variant.width} × ${variant.height}`;
       const actions = el('div', 'card-actions');
       const apply = button(state.source ? 'Anwenden' : 'Original wählen');
       apply.addEventListener('click', () => applyVariant(variant));
       const menu = button('⋯');
-      menu.setAttribute('aria-label', `Weitere Aktionen für ${variant.name}`);
+      menu.setAttribute('aria-label', t('Weitere Aktionen für {name}', { name: variant.name }));
       menu.addEventListener('click', () => variantMenu(variant));
       actions.append(apply, menu);
       card.append(colors, el('h3', 'card-title', variant.name), el('p', 'card-meta', meta), actions);
@@ -674,15 +676,15 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
     renderRules();
     const snapshot = settings();
     const source = state.source;
-    const name = state.variantName || 'Chroma-Variante';
+    const name = state.variantName || t('Chroma-Variante');
     const content = el('div');
-    const description = el('p', '', 'Das umgefärbte Bild wird als PNG in Originalauflösung erstellt.');
-    const meta = el('p', 'recolor-export-details', `${source.naturalWidth} × ${source.naturalHeight} Pixel · PNG`);
+    const description = el('p', '', t('Das umgefärbte Bild wird als PNG in Originalauflösung erstellt.'));
+    const meta = el('p', 'recolor-export-details', t('{width} × {height} Pixel · PNG', { width: source.naturalWidth, height: source.naturalHeight }));
     const progress = el('progress', 'recolor-export-progress');
     progress.max = 1;
     progress.value = 0;
-    progress.setAttribute('aria-label', 'Bildexport');
-    const status = el('p', 'recolor-export-details', 'Bild wird lokal verarbeitet …');
+    progress.setAttribute('aria-label', t('Bildexport'));
+    const status = el('p', 'recolor-export-details', t('Bild wird lokal verarbeitet …'));
     const actions = el('div', 'modal-buttons');
     const cancel = button('Abbrechen', 'button secondary');
     const download = button('Datei sichern', 'button secondary');
@@ -700,15 +702,15 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
     };
     modal.addEventListener('close', stop);
     cancel.addEventListener('click', () => { abort.abort(); closeModal(); });
-    openModal('Bild exportieren', content);
+    openModal(t('Bild exportieren'), content);
     try {
       const file = await exportRecoloredImage(source, snapshot, name, fraction => {
         progress.value = fraction;
-        status.textContent = `Bild wird lokal verarbeitet … ${Math.round(fraction * 100)} %`;
+        status.textContent = t('Bild wird lokal verarbeitet … {percent} %', { percent: Math.round(fraction * 100) });
       }, abort.signal);
       if (abort.signal.aborted || !content.isConnected) return;
       progress.value = 1;
-      status.textContent = `${(file.size / 1024 / 1024).toFixed(1)} MB · Bereit`;
+      status.textContent = t('{size} MB · Bereit', { size: (file.size / 1024 / 1024).toFixed(1) });
       cancel.hidden = true;
       download.hidden = false;
       try { share.hidden = !navigator.canShare?.({ files: [file] }); }
@@ -721,9 +723,9 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
     } catch (error) {
       if (!abort.signal.aborted && content.isConnected) {
         console.error('Bildexport fehlgeschlagen:', error);
-        status.textContent = 'Der Export konnte nicht abgeschlossen werden. Bitte versuche es erneut.';
+        status.textContent = t('Der Export konnte nicht abgeschlossen werden. Bitte versuche es erneut.');
         status.classList.add('error-text');
-        cancel.textContent = 'Schliessen';
+        cancel.textContent = t('Schliessen');
       }
     }
   });
@@ -731,6 +733,7 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
   renderSource();
   return {
     activate() { refreshVariants(); },
+    languageChanged() { renderRules(); renderDetected(); renderVariants(); },
     deactivate() {
       finishTool();
       renderRules();

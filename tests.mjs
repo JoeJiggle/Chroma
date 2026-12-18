@@ -6,6 +6,7 @@ import { asePalette, svgPalette, exportFile } from './exports.js';
 import { newRule, normalizeHex, recolorPixels } from './recolor.js';
 import { encodePng } from './recolor-png.js';
 import { inflateSync } from 'node:zlib';
+import { english, translate } from './i18n.js';
 
 const color = (rgb, fraction = null) => ({ rgb, fraction });
 const palette = { name: 'Wald & Meer <3', colors: [color([16, 100, 33], 0.6), color([255, 0, 0], 0.4)] };
@@ -79,7 +80,7 @@ test('service worker cache includes the full app shell and only explicit local a
   const paths = [...worker.matchAll(/'\.\/([^']*)'/g)].map(match => match[1]).filter(Boolean);
   for (const path of paths) await readFile(new URL(path, import.meta.url));
   assert.ok(paths.includes('app.js') && paths.includes('palette.js') && paths.includes('manifest.webmanifest'));
-  for (const file of ['recolor-editor.js', 'recolor.js', 'recolor-processing.js', 'recolor-worker.js', 'recolor-png.js']) assert.ok(paths.includes(file));
+  for (const file of ['i18n.js', 'recolor-editor.js', 'recolor.js', 'recolor-processing.js', 'recolor-worker.js', 'recolor-png.js']) assert.ok(paths.includes(file));
   const index = await readFile(new URL('./index.html', import.meta.url), 'utf8');
   assert.ok(index.includes("connect-src 'none'"));
 });
@@ -161,4 +162,19 @@ test('streamed PNG export can be cancelled between image strips', async () => {
     return new Uint8Array(5 * rows * 4);
   }, { rowsPerStrip: 2, signal: abort.signal, onProgress: () => abort.abort() }), { name: 'AbortError' });
   assert.equal(calls, 1);
+});
+
+
+test('English translation covers the static app shell and parameterized messages', async () => {
+  const html = await readFile(new URL('./index.html', import.meta.url), 'utf8');
+  const neutral = new Set(['Chroma', 'chroma', 'DE', 'LIVE', 'HEX', 'RGB', 'HSL']);
+  const texts = [...html.matchAll(/>([^<>]+)</g)].map(match => match[1].trim()).filter(text => /[a-zäöü]/i.test(text));
+  const labels = [...html.matchAll(/(?:aria-label|title)="([^"]+)"/g)].map(match => match[1]);
+  for (const key of [...texts, ...labels]) {
+    assert.ok(Object.hasOwn(english, key) || neutral.has(key), `Missing English translation for ${key}`);
+  }
+  assert.equal(translate('{count} Farben', { count: 5 }, 'en'), '5 colors');
+  assert.equal(translate('{count} Farben', { count: 5 }, 'de'), '5 Farben');
+  assert.equal(translate('Weitere Aktionen für {name}', { name: 'Meine Palette' }, 'en'), 'More actions for Meine Palette');
+  assert.match(html, /maximum-scale=1, user-scalable=no/);
 });
