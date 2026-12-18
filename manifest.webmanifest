@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Chroma",
   "short_name": "Chroma",
-  "description": "Farbpaletten aus Fotos und deiner Umgebung, ganz lokal.",
+  "description": "Farbpaletten entdecken und Bilder umgestalten, ganz lokal.",
   "lang": "de",
   "start_url": "./",
   "scope": "./",

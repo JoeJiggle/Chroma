@@ -1,13 +1,16 @@
 const DATABASE = 'chroma-palettes';
 const STORE = 'palettes';
+const VARIANTS = 'recolor-variants';
 let databasePromise;
 
 function openDatabase() {
   if (!databasePromise) {
     databasePromise = new Promise((resolve, reject) => {
-      const request = indexedDB.open(DATABASE, 1);
+      const request = indexedDB.open(DATABASE, 2);
       request.onupgradeneeded = () => {
-        request.result.createObjectStore(STORE, { keyPath: 'id' });
+        const database = request.result;
+        if (!database.objectStoreNames.contains(STORE)) database.createObjectStore(STORE, { keyPath: 'id' });
+        if (!database.objectStoreNames.contains(VARIANTS)) database.createObjectStore(VARIANTS, { keyPath: 'id' });
       };
       request.onsuccess = () => {
         const database = request.result;
@@ -27,11 +30,11 @@ function openDatabase() {
   return databasePromise;
 }
 
-async function transaction(mode, action) {
+async function transaction(mode, action, storeName = STORE) {
   const database = await openDatabase();
   return new Promise((resolve, reject) => {
-    const tx = database.transaction(STORE, mode);
-    const request = action(tx.objectStore(STORE));
+    const tx = database.transaction(storeName, mode);
+    const request = action(tx.objectStore(storeName));
     tx.oncomplete = () => resolve(request.result);
     tx.onabort = tx.onerror = () => reject(tx.error || request.error || new Error('Speichern fehlgeschlagen.'));
   });
@@ -47,4 +50,16 @@ export function putPalette(palette) {
 
 export function deletePalette(id) {
   return transaction('readwrite', store => store.delete(id));
+}
+
+export function listVariants() {
+  return transaction('readonly', store => store.getAll(), VARIANTS).then(values => values.sort((a, b) => b.created - a.created));
+}
+
+export function putVariant(variant) {
+  return transaction('readwrite', store => store.put(variant), VARIANTS);
+}
+
+export function deleteVariant(id) {
+  return transaction('readwrite', store => store.delete(id), VARIANTS);
 }

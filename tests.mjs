@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { rgbToLab, labToRgb, rgbToHex, rgbToHsl, extractColors, makePercentages, contrastText } from './palette.js';
 import { asePalette, svgPalette, exportFile } from './exports.js';
+import { newRule, normalizeHex, recolorPixels } from './recolor.js';
+import { encodePng } from './recolor-png.js';
+import { inflateSync } from 'node:zlib';
 
 const color = (rgb, fraction = null) => ({ rgb, fraction });
 const palette = { name: 'Wald & Meer <3', colors: [color([16, 100, 33], 0.6), color([255, 0, 0], 0.4)] };
@@ -76,6 +79,86 @@ test('service worker cache includes the full app shell and only explicit local a
   const paths = [...worker.matchAll(/'\.\/([^']*)'/g)].map(match => match[1]).filter(Boolean);
   for (const path of paths) await readFile(new URL(path, import.meta.url));
   assert.ok(paths.includes('app.js') && paths.includes('palette.js') && paths.includes('manifest.webmanifest'));
+  for (const file of ['recolor-editor.js', 'recolor.js', 'recolor-processing.js', 'recolor-worker.js', 'recolor-png.js']) assert.ok(paths.includes(file));
   const index = await readFile(new URL('./index.html', import.meta.url), 'utf8');
   assert.ok(index.includes("connect-src 'none'"));
+});
+
+// The recoloring engine treats each rule as a mapping from the original image.
+
+test('recoloring is simultaneous and preserves unmatched colors and alpha', () => {
+  const rgba = new Uint8ClampedArray([255,0,0,255, 0,0,255,128, 0,255,0,255, 255,0,0,0]);
+  const rules = [newRule('#FF0000', '#0000FF'), newRule('#0000FF', '#FF0000')];
+  const result = recolorPixels(rgba, { rules, preserve: true });
+  assert.deepEqual([...result], [0,0,255,255, 255,0,0,128, 0,255,0,255, 255,0,0,0]);
+  assert.equal(normalizeHex('  abc '), '#AABBCC');
+  assert.equal(normalizeHex('not-a-color'), null);
+});
+
+test('recoloring retains different shades and limits edits to mask and tolerance', () => {
+  const source = [255,0,0,255, 170,0,0,255, 96,0,0,255, 0,255,0,255];
+  const rule = newRule('#FF0000', '#0000FF');
+  const shaded = recolorPixels(new Uint8ClampedArray(source), { rules: [rule], preserve: true });
+  assert.deepEqual([...shaded], [0,0,255,255, 0,0,170,255, 0,0,96,255, 0,255,0,255]);
+  const flat = recolorPixels(new Uint8ClampedArray(source), { rules: [rule], preserve: false });
+  assert.deepEqual([...flat.slice(0, 8)], [0,0,255,255, 0,0,255,255]);
+  const masked = recolorPixels(new Uint8ClampedArray(source), { rules: [rule], preserve: true }, [new Uint8Array([255,0,128,255])]);
+  assert.deepEqual([...masked.slice(0, 8)], [0,0,255,255, 170,0,0,255]);
+  assert.ok(masked[8] > 0 && masked[10] > 0);
+  assert.deepEqual([...masked.slice(12)], [0,255,0,255]);
+  const near = new Uint8ClampedArray([244,97,64,255]);
+  const strict = recolorPixels(near.slice(), { rules: [{ ...rule, tolerance: 0 }], preserve: true });
+  const relaxed = recolorPixels(near.slice(), { rules: [{ ...rule, tolerance: 100 }], preserve: true });
+  assert.deepEqual(strict, near);
+  assert.notDeepEqual(relaxed, near);
+});
+
+async function verifyPng(blob, source, width, height) {
+  const bytes = Buffer.from(await blob.arrayBuffer());
+  assert.deepEqual([...bytes.subarray(0, 8)], [137,80,78,71,13,10,26,10]);
+  assert.equal(bytes.readUInt32BE(16), width);
+  assert.equal(bytes.readUInt32BE(20), height);
+  const compressed = [];
+  for (let offset = 8; offset < bytes.length;) {
+    const length = bytes.readUInt32BE(offset);
+    const type = bytes.toString('ascii', offset + 4, offset + 8);
+    if (type === 'IDAT') compressed.push(bytes.subarray(offset + 8, offset + 8 + length));
+    offset += length + 12;
+  }
+  const filtered = inflateSync(Buffer.concat(compressed));
+  assert.equal(filtered.length, (width * 4 + 1) * height);
+  const decoded = new Uint8Array(source.length);
+  for (let row = 0; row < height; row++) {
+    const stride = width * 4;
+    assert.equal(filtered[row * (stride + 1)], 1);
+    for (let i = 0; i < stride; i++) decoded[row * stride + i] = filtered[row * (stride + 1) + i + 1] + (i >= 4 ? decoded[row * stride + i - 4] : 0);
+  }
+  assert.deepEqual(decoded, source);
+}
+
+test('streamed PNG encodes all strips and keeps original dimensions and transparency', async () => {
+  const width = 300, height = 55;
+  const source = Uint8Array.from({ length: width * height * 4 }, (_, i) => i * 19 % 256);
+  const readRows = (top, rows) => source.slice(top * width * 4, (top + rows) * width * 4);
+  const progress = [];
+  const blob = await encodePng(width, height, readRows, { rowsPerStrip: 11, onProgress: value => progress.push(value) });
+  assert.equal(progress.at(-1), 1);
+  await verifyPng(blob, source, width, height);
+  const compressor = globalThis.CompressionStream;
+  try {
+    globalThis.CompressionStream = undefined;
+    const fallback = await encodePng(width, height, readRows, { rowsPerStrip: height });
+    await verifyPng(fallback, source, width, height);
+  } finally { globalThis.CompressionStream = compressor; }
+});
+
+
+test('streamed PNG export can be cancelled between image strips', async () => {
+  const abort = new AbortController();
+  let calls = 0;
+  await assert.rejects(encodePng(5, 10, (top, rows) => {
+    calls++;
+    return new Uint8Array(5 * rows * 4);
+  }, { rowsPerStrip: 2, signal: abort.signal, onProgress: () => abort.abort() }), { name: 'AbortError' });
+  assert.equal(calls, 1);
 });

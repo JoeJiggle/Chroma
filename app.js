@@ -1,6 +1,7 @@
 import { extractColors, rgbToHex, colorCode, contrastText, makePercentages } from './palette.js';
 import { EXPORT_FORMATS, exportFile, textPalette } from './exports.js';
 import { listPalettes, putPalette, deletePalette } from './storage.js';
+import { initRecolorEditor } from './recolor-editor.js';
 
 const $ = id => document.getElementById(id);
 const preview = $('preview');
@@ -585,7 +586,7 @@ function nameDialog(title, defaultName, action) {
       closeModal();
     } catch (error) {
       console.error(error);
-      showToast('Palette konnte nicht gespeichert werden.');
+      showToast('Speichern fehlgeschlagen.');
       confirm.disabled = false;
     }
   });
@@ -758,20 +759,26 @@ function paletteMenu(palette) {
   content.append(rename, remove);
   openModal(palette.name, content);
 }
+const recolorEditor = initRecolorEditor({ decodeImage, showToast, openModal, closeModal, nameDialog, downloadFile, el, button });
+
 function setView(view) {
-  if (view === 'library') stopCamera(true);
+  if (view !== 'extract') stopCamera(true);
+  if (state.view === 'recolor' && view !== 'recolor') recolorEditor.deactivate();
   state.view = view;
   $('extract-view').hidden = view !== 'extract';
   $('library-view').hidden = view !== 'library';
-  for (const [name, tab] of [['extract', $('extract-tab')], ['library', $('library-tab')]]) {
+  $('recolor-view').hidden = view !== 'recolor';
+  for (const [name, tab] of [['extract', $('extract-tab')], ['recolor', $('recolor-tab')], ['library', $('library-tab')]]) {
     tab.classList.toggle('active', name === view);
     if (name === view) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
   }
   if (view === 'library') refreshLibrary();
+  if (view === 'recolor') recolorEditor.activate();
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 $('extract-tab').addEventListener('click', () => setView('extract'));
+$('recolor-tab').addEventListener('click', () => setView('recolor'));
 $('library-tab').addEventListener('click', () => setView('library'));
 $('start-exploring').addEventListener('click', () => setView('extract'));
 
