@@ -4,10 +4,9 @@ Minimalistischer Farbpaletten-Generator für iPhone, iPad und Browser. Die Bilda
 
 ## Nutzung
 
-- Foto aus der Mediathek wählen oder die Live-Kamera öffnen.
+- Über «Foto wählen» ein Bild aus der Mediathek auswählen oder mit der Systemkamera ein neues Foto aufnehmen.
 - Zwischen 3 und 12 dominanten Farben einstellen. Bei Bildern mit weniger unterschiedlichen Farben kann die Palette kürzer ausfallen.
 - Einzelne HEX-, RGB- oder HSL-Codes per Antippen kopieren.
-- Die Kamera analysiert ihr Bild ungefähr alle 850 ms. Mit «Einfrieren» wird ein Einzelbild im Arbeitsspeicher erstellt und der Kamerastream geschlossen.
 - Im Standbild einen Ausschnitt aufziehen oder mit der Pipette eine Farbe entnehmen und optional zur Palette hinzufügen.
 - Paletten lokal speichern, umbenennen, wieder öffnen, löschen oder als PNG, Adobe ASE, SVG, CSS, JSON und TXT exportieren. Der iOS-Teilen-Dialog wird verwendet, sofern der Browser das jeweilige Dateiformat unterstützt. Sonst kann die Datei direkt gesichert werden.
 - Das Erscheinungsbild kann auf Hell, Dunkel oder Automatisch gesetzt werden. Über DE/EN lässt sich die Oberfläche zwischen Deutsch und Englisch umstellen. Die Sprache wird lokal gespeichert.
@@ -15,7 +14,7 @@ Minimalistischer Farbpaletten-Generator für iPhone, iPad und Browser. Die Bilda
 
 ## Umfärben
 
-- Im Bereich «Umfärben» ein Bild wählen. Erkannte Originalfarben antippen oder mit der Pipette aus dem Bild entnehmen.
+- Ein in «Entdecken» ausgewähltes Bild erscheint automatisch in «Umfärben», wo seine Farben unabhängig vom Original bearbeitet werden können. Alternativ direkt in «Umfärben» ein Bild auswählen.
 - Bis zu zwölf Originalfarben gleichzeitig durch frei wählbare Zielfarben ersetzen. Die Farbtoleranz beeinflusst je Farbe, wie viele benachbarte Farbtöne erfasst werden.
 - Optional mit Pinsel und Radierer Bereiche für einzelne Farbaustausche markieren. «Ganzes Bild» hebt die räumliche Beschränkung auf.
 - Helligkeitsabstufungen können erhalten werden. Die Vorschau wird bei Änderungen aktualisiert und bietet Original, Bearbeitung und einen verschiebbaren Vorher-Nachher-Vergleich.
@@ -28,7 +27,7 @@ Die auf GitHub Pages veröffentlichte URL in Safari öffnen. Über **Teilen → 
 
 ## Datenschutz und Offline-Nutzung
 
-Chroma liest ausschliesslich einzeln ausgewählte Bilder oder Kameraframes mit der Zustimmung des Nutzers. Bilddaten und temporäre Bildvorschauen bleiben im Arbeitsspeicher. Chroma sendet keine Bilder, Farbdaten oder Nutzungsdaten an einen Server. Der Kamerastream wird bei Aufnahme, Schliessen und beim Verlassen der App beendet.
+Chroma liest ausschliesslich die bewusst ausgewählten oder aufgenommenen Bilder. Bilddaten und temporäre Bildvorschauen bleiben im Arbeitsspeicher. Chroma sendet keine Bilder, Farbdaten oder Nutzungsdaten an einen Server.
 
 In IndexedDB werden gespeicherte Paletten (Farbcodes, Farbanteile, Name und Datum) sowie die Einstellungen gespeicherter Umfärbungsvarianten abgelegt. Die lokalen Einstellungen bestehen aus Farbanzahl und Erscheinungsbild. Originalbilder oder Ausschnitte werden nicht dauerhaft gespeichert. Die Content Security Policy unterbindet ausgehende Fetch-Verbindungen. Der Service Worker lädt und speichert ausschliesslich die fest definierten App-Dateien. Er verarbeitet keine ausgewählten Fotos. Palettenexporte enthalten Namen und Farbwerte beziehungsweise Farbfelder. Bildexporte enthalten ausschliesslich das bewusst exportierte bearbeitete Bild.
 

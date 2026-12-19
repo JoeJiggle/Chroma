@@ -394,36 +394,6 @@ h1,h2,p {
   user-select:none;
 }
 
-.image-stage video {
-  width:100%;
-  max-height:58dvh;
-  display:block;
-  object-fit:contain;
-}
-
-.live-label {
-  position:absolute;
-  top:12px;
-  left:12px;
-  display:flex;
-  align-items:center;
-  gap:6px;
-  background:#0009;
-  color:white;
-  font-size:10px;
-  font-weight:750;
-  letter-spacing:1.5px;
-  border-radius:8px;
-  padding:6px 10px;
-}
-
-.live-label i {
-  width:7px;
-  height:7px;
-  border-radius:50%;
-  background:#ff6767;
-}
-
 .crop-box {
   position:absolute;
   border:2px solid #fff;
@@ -477,32 +447,12 @@ h1,h2,p {
   }
 }
 
-.photo-tools,.camera-actions,.crop-actions {
+.photo-tools,.crop-actions {
   display:flex;
   gap:8px;
   align-items:center;
   margin-top:13px;
   flex-wrap:wrap;
-}
-
-.camera-actions>* {
-  flex:1;
-}
-
-.capture-dot {
-  border:2px solid currentColor;
-  width:19px;
-  height:19px;
-  border-radius:50%;
-  position:relative;
-}
-
-.capture-dot:after {
-  content:"";
-  position:absolute;
-  inset:3px;
-  background:currentColor;
-  border-radius:50%;
 }
 
 .small-button {
@@ -541,10 +491,6 @@ h1,h2,p {
   color:var(--muted);
   margin:14px 0 0;
   min-height:17px;
-}
-
-.fallback {
-  display:block;
 }
 
 .status-pill {
@@ -1194,27 +1140,7 @@ dialog::backdrop {
 }
 
 
-.live-colors {
-  display: flex;
-  height: 45px;
-  overflow: hidden;
-  border-radius: 10px;
-  gap: 2px;
-  background: var(--line);
-  margin-top: 9px;
-}
-.live-swatch {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  padding: 0;
-}
-.live-swatch:focus-visible {
-  outline: 2px solid white;
-  outline-offset: -4px;
-}
 @media (max-width: 480px) {
-  .live-colors { height: 40px; }
   .picked-color { grid-template-columns: 33px minmax(0, 1fr); }
   .picked-actions { grid-column: 1 / -1; }
 }
@@ -1483,3 +1409,5 @@ html { touch-action: pan-x pan-y; }
   .header-controls .theme-button { margin-left: 0; }
   .recolor-source-actions .button { white-space: normal; }
 }
+
+.discover-source-actions { grid-template-columns: 1fr; }

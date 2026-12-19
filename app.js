@@ -19,16 +19,12 @@ for (const eventName of ['touchstart', 'touchmove']) {
 
 const $ = id => document.getElementById(id);
 const preview = $('preview');
-const video = $('camera-video');
 const analysisCanvas = document.createElement('canvas');
 const analysisContext = analysisCanvas.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' });
 const modal = $('modal');
 const state = {
   source: null,
-  stream: null,
-  cameraRequest: 0,
   imageRequest: 0,
-  liveTimer: null,
   sourceMode: 'empty',
   colors: [],
   addedColors: [],
@@ -137,7 +133,6 @@ function renderPalette() {
   const colors = currentColors();
   $('palette-empty').hidden = colors.length > 0;
   $('palette-result').hidden = colors.length === 0;
-  $('live-colors').replaceChildren();
   if (!colors.length) return;
   const percentages = makePercentages(colors);
   const display = $('palette-display');
@@ -156,14 +151,6 @@ function renderPalette() {
     if (colors.length <= 8 && percent) swatch.append(el('span', '', percent));
     swatch.addEventListener('click', () => copyText(code));
     display.append(swatch);
-    if (state.sourceMode === 'live') {
-      const liveSwatch = button('', 'live-swatch');
-      liveSwatch.style.backgroundColor = hex;
-      liveSwatch.setAttribute('aria-label', t('{code} kopieren', { code: hex }));
-      liveSwatch.title = hex;
-      liveSwatch.addEventListener('click', () => copyText(hex));
-      $('live-colors').append(liveSwatch);
-    }
     const row = button('', 'color-row');
     const chip = el('span', 'color-chip');
     chip.style.backgroundColor = hex;
@@ -213,7 +200,7 @@ function renderPickedColor() {
 }
 
 function dimensions(source) {
-  return { width: source.videoWidth || source.naturalWidth || source.width, height: source.videoHeight || source.naturalHeight || source.height };
+  return { width: source.naturalWidth, height: source.naturalHeight };
 }
 function sampleImage(source, region, limit) {
   const { width, height } = dimensions(source);
@@ -231,38 +218,31 @@ function sampleImage(source, region, limit) {
   return analysisContext.getImageData(0, 0, analysisCanvas.width, analysisCanvas.height).data;
 }
 
-function analyze(source, isLive = false) {
+function analyze(source) {
   try {
-    const pixels = sampleImage(source, isLive ? null : state.crop, isLive ? 140 : 256);
+    const pixels = sampleImage(source, state.crop, 256);
     if (!pixels) return;
     state.colors = extractColors(pixels, Number($('color-count').value));
     state.addedColors = state.addedColors.filter(color => !state.colors.some(auto => rgbToHex(auto.rgb) === rgbToHex(color.rgb)))
       .slice(0, 12 - state.colors.length);
     renderPalette();
-    if (isLive) setStatus('Live');
-    else if (state.colors.length) setColorStatus(currentColors().length);
+    if (state.colors.length) setColorStatus(currentColors().length);
     else setStatus('Keine Farben');
-    if (!state.colors.length && !isLive) sourceHint('Das Bild bzw. der Ausschnitt enthält keine sichtbaren Pixel.');
+    if (!state.colors.length) sourceHint('Das Bild bzw. der Ausschnitt enthält keine sichtbaren Pixel.');
   } catch (error) {
     console.error('Bildanalyse fehlgeschlagen:', error);
-    if (!isLive) sourceHint('Dieses Bild konnte nicht analysiert werden. Bitte wähle ein anderes.');
-    else stopCamera(true);
+    sourceHint('Dieses Bild konnte nicht analysiert werden. Bitte wähle ein anderes.');
   }
 }
 
 function renderSource() {
   const mode = state.sourceMode;
   const hasPhoto = mode === 'photo' && !!state.source;
-  const camera = mode === 'live';
-  $('image-stage').classList.toggle('empty', !hasPhoto && !camera);
-  $('empty-photo').hidden = hasPhoto || camera;
+  $('image-stage').classList.toggle('empty', !hasPhoto);
+  $('empty-photo').hidden = hasPhoto;
   $('preview-wrap').hidden = !hasPhoto;
-  video.hidden = !camera;
-  $('live-label').hidden = !camera;
-  $('camera-actions').hidden = !camera;
-  $('live-colors').hidden = !camera;
   $('photo-tools').hidden = !hasPhoto;
-  $('clear-image').hidden = !(hasPhoto || camera || currentColors().length);
+  $('clear-image').hidden = !(hasPhoto || currentColors().length);
   $('crop-actions').hidden = state.tool !== 'crop';
   $('full-image').hidden = !state.crop;
   $('preview-wrap').classList.toggle('interactive', !!state.tool);
@@ -286,8 +266,7 @@ function drawPreview(source) {
 }
 
 function clearPhotoMemory() {
-  if (state.source instanceof HTMLImageElement) state.source.removeAttribute('src');
-  if (state.source instanceof HTMLCanvasElement) state.source.width = state.source.height = 1;
+  // The recolor editor may still hold the same immutable decoded image.
   state.source = null;
   preview.width = preview.height = 1;
   analysisCanvas.width = analysisCanvas.height = 1;
@@ -302,34 +281,13 @@ function resetTools() {
   $('pick-marker').hidden = true;
 }
 
-function stopCamera(keepColors = false) {
-  state.cameraRequest++;
-  clearInterval(state.liveTimer);
-  state.liveTimer = null;
-  if (state.stream) state.stream.getTracks().forEach(track => track.stop());
-  state.stream = null;
-  video.srcObject = null;
-  if (state.sourceMode === 'live') {
-    state.sourceMode = keepColors && currentColors().length ? 'saved' : 'empty';
-    if (!keepColors) state.colors = [];
-    if (currentColors().length) setColorStatus(currentColors().length);
-    else setStatus('Bereit');
-    if (state.sourceMode === 'saved') sourceHint('Kamera geschlossen. Die letzte Palette bleibt verfügbar.');
-    else sourceHint('Deine Fotos bleiben auf deinem Gerät.');
-    renderSource();
-    renderPalette();
-  }
-}
-
 function clearImage() {
   state.imageRequest++;
-  stopCamera();
   clearPhotoMemory();
   resetTools();
   state.colors = [];
   state.sourceMode = 'empty';
   state.paletteName = '';
-  $('native-camera').hidden = true;
   $('loading').hidden = true;
   setStatus('Bereit');
   sourceHint('Deine Fotos bleiben auf deinem Gerät.');
@@ -345,10 +303,10 @@ function setPhoto(source) {
   state.paletteName = '';
   state.colors = [];
   drawPreview(source);
-  $('native-camera').hidden = true;
   sourceHint('Wähle einen Ausschnitt oder entnimm einzelne Farben.');
   renderSource();
   analyze(source);
+  if (state.view === 'recolor') recolorEditor.syncDiscovery(source, state.imageRequest);
 }
 
 function decodeImage(file) {
@@ -364,7 +322,6 @@ function decodeImage(file) {
 async function loadFile(file) {
   if (!file) return;
   const request = ++state.imageRequest;
-  stopCamera(true);
   $('loading').hidden = false;
   sourceHint('Bild wird lokal geöffnet …');
   try {
@@ -381,89 +338,20 @@ async function loadFile(file) {
 
 $('choose-photo').addEventListener('click', () => $('photo-input').click());
 $('empty-photo').addEventListener('click', () => $('photo-input').click());
-$('native-camera').addEventListener('click', () => $('camera-input').click());
-for (const input of [$('photo-input'), $('camera-input')]) {
-  input.addEventListener('change', () => {
-    const file = input.files[0];
-    input.value = '';
-    loadFile(file);
-  });
-}
+const photoInput = $('photo-input');
+photoInput.addEventListener('change', () => {
+  const file = photoInput.files[0];
+  photoInput.value = '';
+  loadFile(file);
+});
 $('clear-image').addEventListener('click', clearImage);
-
-async function openCamera() {
-  if (state.stream) return;
-  const request = ++state.cameraRequest;
-  state.imageRequest++;
-  $('open-camera').disabled = true;
-  $('loading').hidden = true;
-  sourceHint('Kamera wird geöffnet …');
-  $('native-camera').hidden = true;
-  let stream;
-  try {
-    if (!navigator.mediaDevices?.getUserMedia) throw new Error('Kamera nicht verfügbar');
-    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
-    if (request !== state.cameraRequest || document.hidden || state.view !== 'extract') {
-      stream.getTracks().forEach(track => track.stop());
-      return;
-    }
-    state.stream = stream;
-    video.srcObject = stream;
-    video.hidden = false;
-    await video.play();
-    if (request !== state.cameraRequest) return;
-    clearPhotoMemory();
-    resetTools();
-    state.paletteName = '';
-    state.colors = [];
-    state.sourceMode = 'live';
-    sourceHint('Live-Palette. Tippe auf Einfrieren für einen Bildausschnitt oder die Pipette.');
-    renderSource();
-    analyze(video, true);
-    state.liveTimer = setInterval(() => {
-      if (state.sourceMode === 'live' && video.readyState >= 2 && !modal.open) analyze(video, true);
-    }, 850);
-    stream.getVideoTracks().forEach(track => track.addEventListener('ended', () => {
-      if (state.stream === stream) stopCamera(true);
-    }));
-  } catch (error) {
-    if (stream) stream.getTracks().forEach(track => track.stop());
-    if (request !== state.cameraRequest) return;
-    state.stream = null;
-    video.srcObject = null;
-    renderSource();
-    sourceHint('Live-Kamera ist nicht verfügbar. Du kannst die Systemkamera verwenden oder den Kamerazugriff erlauben.');
-    $('native-camera').hidden = false;
-    console.info('Kamera nicht verfügbar:', error.name);
-  } finally {
-    $('open-camera').disabled = false;
-  }
-}
-$('open-camera').addEventListener('click', openCamera);
-$('close-camera').addEventListener('click', () => stopCamera(true));
-$('capture-photo').addEventListener('click', () => {
-  if (!state.stream || !video.videoWidth) return;
-  const image = document.createElement('canvas');
-  image.width = video.videoWidth;
-  image.height = video.videoHeight;
-  image.getContext('2d', { colorSpace: 'srgb' }).drawImage(video, 0, 0);
-  stopCamera();
-  setPhoto(image);
-  showToast('Bild eingefroren');
-});
-
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) stopCamera(true);
-});
-window.addEventListener('pagehide', () => stopCamera(true));
 
 $('color-count').addEventListener('input', () => {
   $('count-value').value = $('color-count').value;
   setPreference('count', $('color-count').value);
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
-    if (state.sourceMode === 'live') analyze(video, true);
-    else if (state.source) analyze(state.source);
+    if (state.source) analyze(state.source);
   }, 90);
 });
 for (const control of document.querySelectorAll('[data-format]')) {
@@ -781,7 +669,6 @@ function paletteMenu(palette) {
 const recolorEditor = initRecolorEditor({ decodeImage, showToast, openModal, closeModal, nameDialog, downloadFile, el, button });
 
 function setView(view) {
-  if (view !== 'extract') stopCamera(true);
   if (state.view === 'recolor' && view !== 'recolor') recolorEditor.deactivate();
   state.view = view;
   $('extract-view').hidden = view !== 'extract';
@@ -793,7 +680,10 @@ function setView(view) {
     else tab.removeAttribute('aria-current');
   }
   if (view === 'library') refreshLibrary();
-  if (view === 'recolor') recolorEditor.activate();
+  if (view === 'recolor') {
+    recolorEditor.activate();
+    if (state.source) recolorEditor.syncDiscovery(state.source, state.imageRequest);
+  }
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 $('extract-tab').addEventListener('click', () => setView('extract'));

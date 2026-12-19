@@ -1,4 +1,4 @@
-const CACHE = 'chroma-app-v1.2.0';
+const CACHE = 'chroma-app-v1.3.0';
 const FILES = [
   './', './index.html', './styles.css', './app.js', './palette.js', './exports.js', './storage.js', './i18n.js',
   './recolor.js', './recolor-editor.js', './recolor-worker.js', './recolor-processing.js', './recolor-png.js',

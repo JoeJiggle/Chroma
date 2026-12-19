@@ -28,6 +28,7 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
     pendingVariant: null,
   };
   let loadId = 0;
+  let lastDiscoveryId;
   let previewTimer, previewRevision = 0, previewBusy = false, previewPending = false, previewProcessor;
   let stroke = null, pointerId = null, overlayFrame;
 
@@ -439,7 +440,7 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
     previewProcessor?.dispose();
     previewProcessor = undefined;
     finishTool();
-    state.source?.removeAttribute('src');
+    // Drop our reference; Discover may still use the same original image.
     state.source = null;
     state.fingerprint = '';
     state.rules = [];
@@ -499,18 +500,19 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
     return dimensions + '-' + (hash >>> 0).toString(16);
   }
 
-  async function loadImage(file) {
-    if (!file) return;
+  async function loadImage(file, sharedSource = null) {
+    if (!file && !sharedSource) return;
     const id = ++loadId;
     const requestedVariant = state.pendingVariant;
     state.pendingVariant = null;
     $('recolor-loading').hidden = false;
     try {
-      const source = await decodeImage(file);
-      if (id !== loadId) { source.removeAttribute('src'); return; }
+      const source = sharedSource || await decodeImage(file);
+      if (id !== loadId) { if (!sharedSource) source.removeAttribute('src'); return; }
       const pixels = sampleSource(source, 256);
       const identity = await fingerprint(source, pixels);
-      if (id !== loadId) { source.removeAttribute('src'); return; }
+      if (id !== loadId) { if (!sharedSource) source.removeAttribute('src'); return; }
+      if (sharedSource && state.source && identity === state.fingerprint) return;
       releaseImage();
       state.source = source;
       state.fingerprint = identity;
@@ -733,6 +735,13 @@ export function initRecolorEditor({ decodeImage, showToast, openModal, closeModa
   renderSource();
   return {
     activate() { refreshVariants(); },
+    syncDiscovery(source, discoveryId) {
+      if (lastDiscoveryId === discoveryId) return;
+      lastDiscoveryId = discoveryId;
+      if (state.source === source) return;
+      state.pendingVariant = null;
+      loadImage(null, source);
+    },
     languageChanged() { renderRules(); renderDetected(); renderVariants(); },
     deactivate() {
       finishTool();
