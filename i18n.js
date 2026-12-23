@@ -1,6 +1,9 @@
 // German is the source language. Keep every English UI string here so the
 // complete translation works offline using the same cached app files.
 export const english = Object.freeze({
+  'Farberkennung': 'Color detection',
+  'Dominant': 'Dominant',
+  'Akzente': 'Accents',
   'Sprache': 'Language',
   'Entdecken': 'Discover',
   'Umfärben': 'Recolor',

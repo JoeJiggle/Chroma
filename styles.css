@@ -650,6 +650,17 @@ h1,h2,p {
   color:var(--muted);
 }
 
+.segmented.detection-mode {
+  background:transparent;
+  margin:-4px -6px 9px;
+}
+
+.detection-mode button {
+  flex:1;
+  min-height:38px;
+  font-size:13px;
+}
+
 .segmented button.selected {
   background:var(--surface);
   box-shadow:0 1px 5px #0001;

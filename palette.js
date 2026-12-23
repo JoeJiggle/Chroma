@@ -127,11 +127,41 @@ function assign(points, centers) {
   return sums;
 }
 
-export function extractColors(pixels, requestedCount = 5) {
+// Contrast against the whole image makes a small, unusual color stand out.
+// Discount isolated noise and favor distinct hues over near-duplicate shades.
+function selectAccents(colors, count, total) {
+  const minimum = Math.min(5, total * 0.0005);
+  const candidates = colors.filter(color => color.fraction * total >= minimum)
+    .map(color => ({ color, lab: rgbToLab(color.rgb) }));
+  for (const candidate of candidates) {
+    const { lab, color } = candidate;
+    const contrast = candidates.reduce((sum, other) =>
+      sum + other.color.fraction * Math.sqrt(distance(lab, other.lab)), 0);
+    const chroma = Math.hypot(lab[1], lab[2]);
+    candidate.score = (contrast + 1.5 * chroma) / (1 + 3 * color.fraction);
+    candidate.separation = 1;
+  }
+  const selected = [];
+  while (selected.length < count && candidates.length) {
+    const rank = item => item.score * item.separation;
+    const best = candidates.reduce((a, b) => rank(a) >= rank(b) ? a : b);
+    selected.push(best.color);
+    candidates.splice(candidates.indexOf(best), 1);
+    for (const item of candidates) {
+      item.separation = Math.min(item.separation, Math.sqrt(distance(item.lab, best.lab)) / 0.16);
+    }
+  }
+  return selected;
+}
+
+export function extractColors(pixels, requestedCount = 5, mode = 'dominant') {
   const points = histogram(pixels);
   if (!points.length) return [];
   const count = Math.max(1, Math.min(12, Math.round(requestedCount) || 5, points.length));
-  let centers = seedCenters(points, count);
+  // Overcluster before ranking so the requested palette size doesn't bury accents.
+  const accents = mode === 'accent';
+  const centersCount = accents ? Math.min(24, points.length) : count;
+  let centers = seedCenters(points, centersCount);
   for (let iteration = 0; iteration < 16; iteration++) {
     const sums = assign(points, centers);
     let largestShift = 0;
@@ -154,15 +184,19 @@ export function extractColors(pixels, requestedCount = 5) {
     else merged.set(hex, { rgb, weight: sum.weight });
   }
   const total = points.reduce((sum, point) => sum + point.weight, 0);
-  return [...merged.values()].sort((a, b) => b.weight - a.weight).map(({ rgb, weight }) => ({
+  const colors = [...merged.values()].sort((a, b) => b.weight - a.weight).map(({ rgb, weight }) => ({
     rgb, fraction: weight / total,
   }));
+  return accents ? selectAccents(colors, count, total) : colors;
 }
 
 export function makePercentages(colors) {
-  // Largest remainders make all displayed percentages add up to exactly 100.
+  // Only complete palettes should be rounded to a total of 100%.
   const total = colors.reduce((sum, color) => sum + (color.fraction || 0), 0);
   if (!total) return colors.map(() => null);
+  if (total < 1 - 1e-8 || colors.some(color => color.fraction > 0 && color.fraction < 0.01)) {
+    return colors.map(({ fraction }) => fraction == null ? null : Number((fraction * 100).toPrecision(2)));
+  }
   const exact = colors.map(color => color.fraction == null ? null : color.fraction / total * 100);
   const result = exact.map(value => value == null ? null : Math.floor(value));
   const remainder = 100 - result.reduce((sum, value) => sum + (value || 0), 0);

@@ -5,7 +5,8 @@ Minimalistischer Farbpaletten-Generator für iPhone, iPad und Browser. Die Bilda
 ## Nutzung
 
 - Über «Foto wählen» ein Bild aus der Mediathek auswählen oder mit der Systemkamera ein neues Foto aufnehmen.
-- Zwischen 3 und 12 dominanten Farben einstellen. Bei Bildern mit weniger unterschiedlichen Farben kann die Palette kürzer ausfallen.
+- In «Entdecken» zwischen «Dominant» (grösste Farbflächen zuerst) und «Akzente» (kräftige, kontrastreiche Farben zuerst) wechseln. Die Auswahl bleibt lokal gespeichert. Bei Akzenten zeigen die Prozentwerte den geschätzten Anteil am Bild oder Ausschnitt und können zusammen unter 100 % liegen.
+- Zwischen 3 und 12 Farben einstellen. Bei Bildern mit weniger unterschiedlichen Farben kann die Palette kürzer ausfallen.
 - Einzelne HEX-, RGB- oder HSL-Codes per Antippen kopieren.
 - Im Standbild einen Ausschnitt aufziehen oder mit der Pipette eine Farbe entnehmen und optional zur Palette hinzufügen.
 - Paletten lokal speichern, umbenennen, wieder öffnen, löschen oder als PNG, Adobe ASE, SVG, CSS, JSON und TXT exportieren. Der iOS-Teilen-Dialog wird verwendet, sofern der Browser das jeweilige Dateiformat unterstützt. Sonst kann die Datei direkt gesichert werden.

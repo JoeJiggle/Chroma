@@ -69,6 +69,10 @@
         <section class="panel palette-panel" aria-labelledby="palette-heading">
           <div class="panel-heading"><h2 id="palette-heading">Palette</h2><span class="status-pill" id="palette-status">Bereit</span></div>
           <div class="count-control">
+            <div class="segmented detection-mode" role="group" aria-label="Farberkennung">
+              <button type="button" data-detection="dominant" class="selected" aria-pressed="true">Dominant</button>
+              <button type="button" data-detection="accent" aria-pressed="false">Akzente</button>
+            </div>
             <label for="color-count">Farben <output id="count-value" for="color-count">5</output></label>
             <div class="range-row"><span>3</span><input id="color-count" type="range" min="3" max="12" value="5" step="1" aria-label="Anzahl Farben"><span>12</span></div>
           </div>
@@ -164,7 +168,7 @@
       <div id="library-grid" class="library-grid"></div>
       <div id="library-empty" class="library-empty panel"><span class="sample-tiles" aria-hidden="true"><i></i><i></i><i></i><i></i></span><h2>Platz für deine Farben.</h2><p>Speichere eine Palette, um sie später wiederzufinden.</p><button class="button primary" id="start-exploring" type="button">Farben entdecken</button></div>
     </section>
-    <footer><span>Chroma <span id="version-label">1.3</span></span><span class="footer-dot"></span><span id="offline-status">Bildanalyse auf dem Gerät</span><button id="update-button" type="button" class="text-button" hidden>Neue Version laden</button></footer>
+    <footer><span>Chroma <span id="version-label">1.4</span></span><span class="footer-dot"></span><span id="offline-status">Bildanalyse auf dem Gerät</span><button id="update-button" type="button" class="text-button" hidden>Neue Version laden</button></footer>
   </main>
   <dialog id="modal" aria-labelledby="modal-title"><div class="modal-heading"><h2 id="modal-title"></h2><button type="button" class="icon-button close-modal" aria-label="Schliessen">×</button></div><div id="modal-content"></div></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

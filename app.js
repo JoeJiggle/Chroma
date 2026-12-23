@@ -32,6 +32,7 @@ const state = {
   draftCrop: null,
   tool: null,
   picked: null,
+  detection: preference('detection', 'dominant') === 'accent' ? 'accent' : 'dominant',
   format: 'hex',
   view: 'extract',
   library: [],
@@ -220,9 +221,9 @@ function sampleImage(source, region, limit) {
 
 function analyze(source) {
   try {
-    const pixels = sampleImage(source, state.crop, 256);
+    const pixels = sampleImage(source, state.crop, state.detection === 'accent' ? 384 : 256);
     if (!pixels) return;
-    state.colors = extractColors(pixels, Number($('color-count').value));
+    state.colors = extractColors(pixels, Number($('color-count').value), state.detection);
     state.addedColors = state.addedColors.filter(color => !state.colors.some(auto => rgbToHex(auto.rgb) === rgbToHex(color.rgb)))
       .slice(0, 12 - state.colors.length);
     renderPalette();
@@ -345,6 +346,26 @@ photoInput.addEventListener('change', () => {
   loadFile(file);
 });
 $('clear-image').addEventListener('click', clearImage);
+
+const detectionButtons = document.querySelectorAll('[data-detection]');
+function renderDetection() {
+  for (const control of detectionButtons) {
+    const active = control.dataset.detection === state.detection;
+    control.classList.toggle('selected', active);
+    control.setAttribute('aria-pressed', String(active));
+  }
+}
+renderDetection();
+for (const control of detectionButtons) {
+  control.addEventListener('click', () => {
+    if (control.dataset.detection === state.detection) return;
+    state.detection = control.dataset.detection;
+    setPreference('detection', state.detection);
+    renderDetection();
+    clearTimeout(resizeTimer);
+    if (state.source) analyze(state.source);
+  });
+}
 
 $('color-count').addEventListener('input', () => {
   $('count-value').value = $('color-count').value;

@@ -178,3 +178,26 @@ test('English translation covers the static app shell and parameterized messages
   assert.equal(translate('Weitere Aktionen für {name}', { name: 'Meine Palette' }, 'en'), 'More actions for Meine Palette');
   assert.match(html, /maximum-scale=1, user-scalable=no/);
 });
+
+test('accent ranking finds small vivid colors, ignores isolated noise and preserves image shares', async () => {
+  const data = pixels([[184, 184, 184, 255], 6000], [[112, 112, 112, 255], 3000],
+    [[46, 46, 46, 255], 949], [[245, 20, 20, 255], 20], [[10, 70, 235, 255], 30],
+    [[0, 255, 0, 255], 1], [[255, 0, 255, 0], 350]);
+  const dominant = extractColors(data, 3);
+  const accents = extractColors(data, 3, 'accent');
+  assert.equal(centersHex(dominant)[0], '#B8B8B8');
+  assert.deepEqual(centersHex(accents).slice(0, 2).sort(), ['#0A46EB', '#F51414']);
+  assert.ok(!centersHex(accents).includes('#00FF00'));
+  assert.deepEqual(extractColors(data, 3, 'dominant'), dominant);
+  assert.deepEqual(extractColors(data, 5, 'accent').slice(0, 3), accents);
+  const json = JSON.parse(await (await exportFile({ name: 'Test', colors: accents }, 'json')).text());
+  assert.equal(json.colors.find(item => item.hex === '#F51414').percentage, 0.2);
+  function centersHex(items) { return items.map(item => rgbToHex(item.rgb)); }
+});
+
+test('accents handle transparent, flat and grayscale images', () => {
+  assert.deepEqual(extractColors(pixels([[123, 123, 123, 0], 8]), 5, 'accent'), []);
+  assert.deepEqual(extractColors(pixels([[45, 70, 90, 255], 8]), 12, 'accent'), [color([45, 70, 90], 1)]);
+  const mono = pixels([[230, 230, 230, 255], 990], [[15, 15, 15, 255], 10]);
+  assert.deepEqual(extractColors(mono, 3, 'accent')[0].rgb, [15, 15, 15]);
+});
